@@ -9,6 +9,8 @@ import android.view.View
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -138,7 +140,27 @@ class MainActivity : AppCompatActivity() {
                 displayZoomControls = false
             }
 
-            webViewClient = WebViewClient()
+            setBackgroundColor(Color.parseColor("#0F1117"))
+
+            webViewClient = object : WebViewClient() {
+                override fun onReceivedError(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                    error: WebResourceError?
+                ) {
+                    if (request?.isForMainFrame == true) {
+                        val msg = error?.description?.toString() ?: "Falha ao carregar o Hub"
+                        view?.loadDataWithBaseURL(
+                            null,
+                            "<body style='background:#0f1117;color:#f3f4f6;font-family:sans-serif;padding:16px'>" +
+                                "<h3>Erro ao abrir hub.html</h3><p>$msg</p></body>",
+                            "text/html",
+                            "utf-8",
+                            null
+                        )
+                    }
+                }
+            }
             webChromeClient = WebChromeClient()
 
             if (isHub) {
