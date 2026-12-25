@@ -1,1 +1,173 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Idle Hub</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --card: #181c26;
+      --border: #2a3142;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #6366f1;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--text);
+    }
+    h1 { font-size: 20px; margin: 0 0 4px; }
+    p.sub { color: var(--muted); font-size: 13px; margin: 0 0 16px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    input, button {
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      font-size: 14px;
+    }
+    input {
+      background: #0f1117;
+      color: var(--text);
+      flex: 1 1 180px;
+    }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: #252b3b;
+      color: var(--text);
+    }
+    .game-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 0;
+      border-top: 1px solid var(--border);
+    }
+    .game-item:first-child { border-top: none; padding-top: 0; }
+    .game-title { font-weight: 600; font-size: 14px; }
+    .game-url { color: var(--muted); font-size: 12px; word-break: break-all; }
+    label.chk { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <h1>Idle Hub</h1>
+  <p class="sub">Abra jogos em abas independentes com suporte a modo desktop e backup de save.</p>
 
+  <div class="card">
+    <div class="row" style="margin-bottom: 8px;">
+      <input id="gameName" type="text" placeholder="Nome do jogo (ex: Cookie Clicker)" />
+      <input id="gameUrl" type="url" placeholder="https://..." />
+    </div>
+    <div class="row" style="justify-content: space-between; align-items: center;">
+      <label class="chk">
+        <input id="gameDesktop" type="checkbox" checked />
+        Abrir em modo Desktop
+      </label>
+      <button id="btnAdd">Salvar e abrir</button>
+    </div>
+  </div>
+
+  <div class="card" id="gamesList"></div>
+
+  <script>
+    const defaultGames = [
+      { id: "cookie", title: "Cookie Clicker", url: "https://orteil.dashnet.org/cookieclicker/", desktop: true },
+      { id: "antimatter", title: "Antimatter Dimensions", url: "https://ivark.github.io/", desktop: true }
+    ];
+
+    function loadGames() {
+      try {
+        if (window.AndroidHub && typeof window.AndroidHub.getFavorites === "function") {
+          const raw = window.AndroidHub.getFavorites();
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (_) {}
+      return defaultGames;
+    }
+
+    function saveGames(list) {
+      try {
+        if (window.AndroidHub && typeof window.AndroidHub.saveFavorites === "function") {
+          window.AndroidHub.saveFavorites(JSON.stringify(list));
+        }
+      } catch (_) {}
+    }
+
+    let games = loadGames();
+
+    function openGame(game) {
+      if (window.AndroidHub && typeof window.AndroidHub.openGame === "function") {
+        window.AndroidHub.openGame(game.id, game.title, game.url, !!game.desktop);
+      } else {
+        window.open(game.url, "_blank");
+      }
+    }
+
+    function render() {
+      const container = document.getElementById("gamesList");
+      container.innerHTML = "";
+      games.forEach((g, idx) => {
+        const div = document.createElement("div");
+        div.className = "game-item";
+        div.innerHTML = `
+          <div>
+            <div class="game-title">${g.title} ${g.desktop ? "· PC" : ""}</div>
+            <div class="game-url">${g.url}</div>
+          </div>
+          <div class="row">
+            <button data-open="${idx}">Abrir</button>
+            <button class="secondary" data-del="${idx}">X</button>
+          </div>
+        `;
+        container.appendChild(div);
+      });
+
+      container.querySelectorAll("[data-open]").forEach(btn => {
+        btn.onclick = () => openGame(games[Number(btn.dataset.open)]);
+      });
+      container.querySelectorAll("[data-del]").forEach(btn => {
+        btn.onclick = () => {
+          games.splice(Number(btn.dataset.del), 1);
+          saveGames(games);
+          render();
+        };
+      });
+    }
+
+    document.getElementById("btnAdd").onclick = () => {
+      const title = document.getElementById("gameName").value.trim();
+      let url = document.getElementById("gameUrl").value.trim();
+      const desktop = document.getElementById("gameDesktop").checked;
+      if (!url) return;
+      if (!/^https?:\/\//i.test(url)) url = "https://" + url;
+      const finalTitle = title || new URL(url).hostname;
+      const id = finalTitle.toLowerCase().replace(/[^a-z0-9]+/g, "_") + "_" + Date.now();
+      const game = { id, title: finalTitle, url, desktop };
+      games.unshift(game);
+      saveGames(games);
+      render();
+      openGame(game);
+    };
+
+    render();
+  </script>
+</body>
+</html>
